@@ -1,0 +1,219 @@
+#include <stdio.h>
+#include <string.h>
+
+#define MAX 10
+#define RATE_2W 10
+#define RATE_4W 20
+
+struct Slot {
+    int number;
+    int occupied;
+    int type;          /* 1 = two-wheeler, 2 = four-wheeler */
+    char vehicle[20];
+    int inHour, inMin;
+};
+
+int timeValue(int h, int m) {
+    return h * 60 + m;
+}
+
+int validTime(int h, int m) {
+    return (h >= 0 && h <= 23 && m >= 0 && m <= 59);
+}
+
+void initSlots(struct Slot s[], int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        s[i].number = i + 1;
+        s[i].occupied = 0;
+        s[i].type = 0;
+        s[i].vehicle[0] = '\0';
+        s[i].inHour = 0;
+        s[i].inMin = 0;
+    }
+}
+
+void parkVehicle(struct Slot s[], int n, int *parked) {
+    char v[20];
+    int i, type, h, m;
+
+    if (*parked >= n) {
+        printf("Parking is full!\n");
+        return;
+    }
+
+    printf("Enter vehicle number: ");
+    scanf(" %19s", v);
+
+    for (i = 0; i < n; i++) {
+        if (s[i].occupied && strcmp(s[i].vehicle, v) == 0) {
+            printf("This vehicle is already parked.\n");
+            return;
+        }
+    }
+
+    printf("Enter vehicle type (1-Two wheeler, 2-Four wheeler): ");
+    scanf("%d", &type);
+    if (type != 1 && type != 2) {
+        printf("Invalid vehicle type.\n");
+        return;
+    }
+
+    printf("Enter entry time (HH MM, 24-hour): ");
+    scanf("%d %d", &h, &m);
+    if (!validTime(h, m)) {
+        printf("Invalid time.\n");
+        return;
+    }
+
+    for (i = 0; i < n; i++) {
+        if (!s[i].occupied) {
+            s[i].occupied = 1;
+            s[i].type = type;
+            strcpy(s[i].vehicle, v);
+            s[i].inHour = h;
+            s[i].inMin = m;
+            (*parked)++;
+            printf("Vehicle parked in slot %d.\n", s[i].number);
+            return;
+        }
+    }
+}
+
+void removeVehicle(struct Slot s[], int n, int *parked, int *earnings) {
+    char v[20];
+    int i, idx = -1, h, m, mins, hours, rate, fee;
+
+    printf("Enter vehicle number: ");
+    scanf(" %19s", v);
+
+    for (i = 0; i < n; i++) {
+        if (s[i].occupied && strcmp(s[i].vehicle, v) == 0) {
+            idx = i;
+            break;
+        }
+    }
+    if (idx == -1) {
+        printf("Vehicle not found.\n");
+        return;
+    }
+
+    printf("Enter exit time (HH MM, 24-hour): ");
+    scanf("%d %d", &h, &m);
+    if (!validTime(h, m)) {
+        printf("Invalid time.\n");
+        return;
+    }
+
+    mins = timeValue(h, m) - timeValue(s[idx].inHour, s[idx].inMin);
+    if (mins < 0) {
+        printf("Exit time cannot be earlier than entry time.\n");
+        return;
+    }
+
+    hours = (mins + 59) / 60;
+    if (hours == 0)
+        hours = 1;
+    rate = (s[idx].type == 1) ? RATE_2W : RATE_4W;
+    fee = hours * rate;
+
+    printf("\n--- PARKING BILL ---\n");
+    printf("Vehicle  : %s\n", s[idx].vehicle);
+    printf("Slot     : %d\n", s[idx].number);
+    printf("Duration : %d minutes\n", mins);
+    printf("Charged  : %d hour(s) x Rs.%d\n", hours, rate);
+    printf("Total fee: Rs.%d\n", fee);
+
+    s[idx].occupied = 0;
+    s[idx].type = 0;
+    s[idx].vehicle[0] = '\0';
+    (*parked)--;
+    *earnings += fee;
+}
+
+void displaySlots(struct Slot s[], int n) {
+    int i;
+    printf("\nSlot\tStatus\t\tVehicle\t\tType\t\tEntry\n");
+    for (i = 0; i < n; i++) {
+        if (s[i].occupied) {
+            printf("%d\tOccupied\t%-12s\t%s\t%02d:%02d\n",
+                   s[i].number, s[i].vehicle,
+                   (s[i].type == 1) ? "Two-wheeler" : "Four-wheeler",
+                   s[i].inHour, s[i].inMin);
+        } else {
+            printf("%d\tFree\n", s[i].number);
+        }
+    }
+}
+
+void searchVehicle(struct Slot s[], int n) {
+    char v[20];
+    int i, found = 0;
+
+    printf("Enter vehicle number to search: ");
+    scanf(" %19s", v);
+
+    for (i = 0; i < n; i++) {
+        if (s[i].occupied && strcmp(s[i].vehicle, v) == 0) {
+            printf("Vehicle %s is parked in slot %d.\n", v, s[i].number);
+            printf("Entry time: %02d:%02d\n", s[i].inHour, s[i].inMin);
+            found = 1;
+            break;
+        }
+    }
+    if (!found)
+        printf("Vehicle not found.\n");
+}
+
+void showSummary(int n, int parked, int earnings) {
+    printf("\n--- PARKING SUMMARY ---\n");
+    printf("Total slots    : %d\n", n);
+    printf("Occupied slots : %d\n", parked);
+    printf("Available slots: %d\n", n - parked);
+    printf("Total earnings : Rs.%d\n", earnings);
+}
+
+int main(void) {
+    struct Slot slots[MAX];
+    int parked = 0, earnings = 0, choice;
+
+    initSlots(slots, MAX);
+
+    do {
+        printf("\n--- SMART PARKING SYSTEM ---\n");
+        printf("1. Park Vehicle\n");
+        printf("2. Remove Vehicle and Generate Bill\n");
+        printf("3. Display Slot Status\n");
+        printf("4. Search Vehicle\n");
+        printf("5. Display Parking Summary\n");
+        printf("6. Exit\n");
+        printf("Enter your choice: ");
+        if (scanf("%d", &choice) != 1)
+            break;
+
+        switch (choice) {
+            case 1:
+                parkVehicle(slots, MAX, &parked);
+                break;
+            case 2:
+                removeVehicle(slots, MAX, &parked, &earnings);
+                break;
+            case 3:
+                displaySlots(slots, MAX);
+                break;
+            case 4:
+                searchVehicle(slots, MAX);
+                break;
+            case 5:
+                showSummary(MAX, parked, earnings);
+                break;
+            case 6:
+                printf("Exiting Smart Parking System. Thank you!\n");
+                break;
+            default:
+                printf("Invalid choice. Try again.\n");
+        }
+    } while (choice != 6);
+
+    return 0;
+}
